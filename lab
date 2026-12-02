@@ -1,0 +1,75 @@
+facts = {
+    ("Food", "Apple"),
+    ("Food", "Vegetables"),
+    ("Eats", "Anil", "Peanuts"),
+    ("Alive", "Anil"),
+    ("Person", "Anil"),
+    ("Person", "Harry"),
+    ("Person", "John")
+}
+
+rules = [
+   
+    ([("Alive", "x")],
+     ("NotKilled", "x")),
+
+    # 2. Harry eats everything Anil eats: Eats(Anil, f) -> Eats(Harry, f)
+    ([("Eats", "Anil", "f")],
+     ("Eats", "Harry", "f")),
+
+    # 3. Anything anyone eats and is not killed by is food
+    # Eats(p, f) and NotKilled(p) -> Food(f)
+    ([("Eats", "p", "f"), ("NotKilled", "p")],
+     ("Food", "f")),
+
+    # 4. John likes all kinds of food: Food(f) -> Likes(John, f)
+    ([("Food", "f")],
+     ("Likes", "John", "f"))
+]
+
+def match(pattern, fact, sub):
+    if pattern[0] != fact[0]:
+        return None
+    for p, f in zip(pattern[1:], fact[1:]):
+        if p.islower():
+            if p in sub and sub[p] != f:
+                return None
+            sub[p] = f
+        elif p != f:
+            return None
+    return sub
+
+def forward_chaining():
+    step = 1
+    while True:
+        new_facts = set()
+        for premises, conclusion in rules:
+            def find_matches(i, sub):
+                if i == len(premises):
+                    result = tuple(sub.get(x, x) for x in conclusion)
+                    # Ensure variables are fully substituted before adding
+                    if not any(isinstance(val, str) and val.islower() for val in result):
+                        if result not in facts:
+                            new_facts.add(result)
+                    return
+                for fact in facts:
+                    s = match(premises[i], fact, sub.copy())
+                    if s is not None:
+                        find_matches(i + 1, s)
+            find_matches(0, {})
+        
+        if not new_facts:
+            break
+        
+        facts.update(new_facts)
+        print(f"Step {step} - New facts:", new_facts)
+        step += 1
+        
+        if ("Likes", "John", "Peanuts") in facts:
+            return True
+    return ("Likes", "John", "Peanuts") in facts
+
+if forward_chaining():
+    print("\nSuccess: John likes Peanuts has been proved!")
+else:
+    print("\nFailed: Query cannot be proved.")
